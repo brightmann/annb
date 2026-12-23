@@ -48,7 +48,29 @@ async function readBody(request) {
   return bytes
 }
 
-export async function onRequest({ request, env }) {
+async function dispatchGitHubPages(token) {
+  const endpoint = 'https://api.github.com/repos/brightmann/annb/actions/workflows/pages.yml/dispatches'
+  try {
+    const result = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'annb-pages-webhook'
+      },
+      body: JSON.stringify({ ref: 'annb-site' }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000)
+    })
+    if (!result.ok) console.error(`annb GitHub Pages dispatch rejected: ${result.status}`)
+  } catch {
+    console.error('annb GitHub Pages dispatch request failed')
+  }
+}
+
+export async function onRequest({ request, env, waitUntil }) {
   if (request.method !== 'POST') return reply(405)
   const url = new URL(request.url)
   if (url.hostname !== 'annb.pages.dev') return reply(404)
@@ -87,7 +109,10 @@ export async function onRequest({ request, env }) {
     if (target.protocol !== 'https:' || target.hostname !== 'api.cloudflare.com' ||
         !/^\/client\/v4\/pages\/webhooks\/deploy_hooks\/[\da-f-]+$/i.test(target.pathname) || target.search || target.hash) return reply(503)
     const deployment = await fetch(target, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3000) })
-    return reply(deployment.ok ? 204 : 503)
+    if (!deployment.ok) return reply(503)
+    // Keep the working Cloudflare delivery independent of the optional GitHub mirror.
+    if (env.ANNB_GITHUB_ACTIONS_TOKEN) waitUntil(dispatchGitHubPages(env.ANNB_GITHUB_ACTIONS_TOKEN))
+    return reply(204)
   } catch {
     // Let Notion retry if Cloudflare didn't accept the rebuild request.
     return reply(503)
