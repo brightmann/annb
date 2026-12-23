@@ -11,6 +11,7 @@ export interface PageProps {
   site?: Site
   recordMap?: ExtendedRecordMap
   pageId?: string
+  pageSlugs?: Record<string, string>
   error?: PageError
 }
 

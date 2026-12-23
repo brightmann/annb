@@ -1,57 +1,26 @@
+import { readFile } from 'node:fs/promises'
+import { parsePageId } from 'notion-utils'
 import pMemoize from 'p-memoize'
-import { getAllPagesInSpace } from 'notion-utils'
+import type { PageMap } from 'notion-types'
+import type { SiteMap } from './types'
+import { getPostSlug } from './get-canonical-page-id'
 
-import * as types from './types'
-import { includeNotionIdInUrls } from './config'
-import { notion } from './notion'
-import { getCanonicalPageId } from './get-canonical-page-id'
+export const loadSnapshot = pMemoize(async (): Promise<PageMap> =>
+  JSON.parse(await readFile('.annb-build/pages.json', 'utf8'))
+)
 
-const uuid = !!includeNotionIdInUrls
-
-export const getAllPages = pMemoize(getAllPagesImpl, { maxAge: 60000 * 5 })
-
-export async function getAllPagesImpl(
-  rootNotionPageId: string,
-  rootNotionSpaceId: string
-): Promise<Partial<types.SiteMap>> {
-  const pageMap = await getAllPagesInSpace(
-    rootNotionPageId,
-    rootNotionSpaceId,
-    notion.getPage.bind(notion)
-  )
-
-  const canonicalPageMap = Object.keys(pageMap).reduce(
-    (map, pageId: string) => {
-      const recordMap = pageMap[pageId]
-      if (!recordMap) {
-        throw new Error(`Error loading page "${pageId}"`)
-      }
-
-      const canonicalPageId = getCanonicalPageId(pageId, recordMap, {
-        uuid
-      })
-
-      if (map[canonicalPageId]) {
-        console.error(
-          'error duplicate canonical page id',
-          canonicalPageId,
-          pageId,
-          map[canonicalPageId]
-        )
-
-        return map
-      } else {
-        return {
-          ...map,
-          [canonicalPageId]: pageId
-        }
-      }
-    },
-    {}
-  )
-
-  return {
-    pageMap,
-    canonicalPageMap
+export async function getAllPages(rootNotionPageId: string): Promise<Partial<SiteMap>> {
+  const pageMap = await loadSnapshot()
+  const canonicalPageMap: SiteMap['canonicalPageMap'] = Object.create(null)
+  const rootId = parsePageId(rootNotionPageId)
+  for (const [id, record] of Object.entries(pageMap)) {
+    if (id === rootId) continue
+    const canonicalId = getPostSlug(id, record)
+    if (!canonicalId) continue
+    if (canonicalPageMap[canonicalId] && canonicalPageMap[canonicalId] !== id) {
+      throw new Error(`Duplicate public page path: ${canonicalId}`)
+    }
+    canonicalPageMap[canonicalId] = id
   }
+  return { pageMap, canonicalPageMap }
 }

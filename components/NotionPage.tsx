@@ -9,20 +9,20 @@ import BodyClassName from 'react-body-classname'
 import useDarkMode from 'use-dark-mode'
 import { PageBlock } from 'notion-types'
 import { FiBarChart2 } from 'react-icons/fi'
-import ColorThief from 'colorthief'
 
 import { Tweet, TwitterContextProvider } from 'react-static-tweets'
 
 // core notion renderer
-import { NotionRenderer, Code, Collection, CollectionRow } from 'react-notion-x'
+import { NotionRenderer } from 'react-notion-x'
+import { Code } from 'react-notion-x/third-party/code'
+import { Collection } from 'react-notion-x/third-party/collection'
 
 // utils
-import { getBlockTitle } from 'notion-utils'
+import { getBlockTitle, getBlockValue } from 'notion-utils'
 import { mapPageUrl, getCanonicalPageUrl } from 'lib/map-page-url'
 import { mapNotionImageUrl } from 'lib/map-image-url'
 import { getPageDescription } from 'lib/get-page-description'
 // import { getPageTweet } from 'lib/get-page-tweet'
-import { searchNotion } from 'lib/search-notion'
 import * as types from 'lib/types'
 import * as config from 'lib/config'
 
@@ -57,7 +57,7 @@ import styles from './styles.module.css'
 // )
 
 const Equation = dynamic(() =>
-  import('react-notion-x').then((notion) => notion.Equation)
+  import('react-notion-x/third-party/equation').then((notion) => notion.Equation)
 )
 
 // we're now using a much lighter-weight tweet renderer react-static-tweets
@@ -65,7 +65,7 @@ const Equation = dynamic(() =>
 // const Tweet = dynamic(() => import('react-tweet-embed'))
 
 const Modal = dynamic(
-  () => import('react-notion-x').then((notion) => notion.Modal),
+  () => import('react-notion-x/third-party/modal').then((notion) => notion.Modal),
   { ssr: false }
 )
 
@@ -78,7 +78,8 @@ export const NotionPage: React.FC<types.PageProps> = ({
   site,
   recordMap,
   error,
-  pageId
+  pageId,
+  pageSlugs
 }) => {
   const router = useRouter()
   const lite = useSearchParam('lite')
@@ -109,38 +110,14 @@ export const NotionPage: React.FC<types.PageProps> = ({
     })
       ; (breadcrumb as any).style.cursor = 'pointer'
 
-    // Update background color for cover image
-    matchBackgroundColorWithCover()
   }, [router.isFallback])
-
-  function matchBackgroundColorWithCover() {
-    const colorThief = new ColorThief()
-    const img = document.querySelector(
-      '.lazy-image-wrapper img:not([width="1500"]):not([src*="//images.unsplash.com"])'
-    ) as any
-
-    // Do nothing if page has no cover image
-    if (!img) return
-
-    function updateColor(color: string[]) {
-      img.closest('div').style.backgroundColor = `rgb(${color.join(',')})`
-    }
-
-    if (img.complete) {
-      updateColor(colorThief.getColor(img))
-    } else {
-      img.addEventListener('load', () => {
-        updateColor(colorThief.getColor(img))
-      })
-    }
-  }
 
   if (router.isFallback) {
     return <Loading />
   }
 
   const keys = Object.keys(recordMap?.block || {})
-  const block = recordMap?.block?.[keys[0]]?.value
+  const block = getBlockValue(recordMap?.block?.[keys[0]])
 
   if (error || !site || !keys.length || !block) {
     return <Page404 site={site} pageId={pageId} error={error} />
@@ -157,17 +134,9 @@ export const NotionPage: React.FC<types.PageProps> = ({
   //   recordMap
   // })
 
-  if (!config.isServer) {
-    // add important objects to the window global for easy debugging
-    const g = window as any
-    g.pageId = pageId
-    g.recordMap = recordMap
-    g.block = block
-  }
+  const siteMapPageUrl = mapPageUrl(site, recordMap, searchParams, pageSlugs)
 
-  const siteMapPageUrl = mapPageUrl(site, recordMap, searchParams)
-
-  const pageUrl = getCanonicalPageUrl(site, recordMap)(pageId)
+  const pageUrl = getCanonicalPageUrl(site, recordMap, pageSlugs)(pageId)
   const canonicalPageUrl = !config.isDev && pageUrl
   // const slug = new URL(pageUrl).pathname.substr(1).replace(`-${pageId}`, '')
   const slug = new URL(pageUrl).pathname.substring(1)
@@ -314,7 +283,7 @@ export const NotionPage: React.FC<types.PageProps> = ({
           pageId === site.rootNotionPageId && 'index-page'
         )}
         components={{
-          pageLink: ({
+          PageLink: ({
             href,
             as,
             passHref,
@@ -327,6 +296,7 @@ export const NotionPage: React.FC<types.PageProps> = ({
           }) => (
             <Link
               href={href}
+              legacyBehavior
               as={as}
               passHref={passHref}
               prefetch={prefetch}
@@ -338,27 +308,21 @@ export const NotionPage: React.FC<types.PageProps> = ({
               <a {...props} />
             </Link>
           ),
-          code: Code,
-          collection: Collection,
-          collectionRow: CollectionRow,
-          tweet: Tweet,
-          modal: Modal,
-          equation: Equation
+          Code,
+          Collection,
+          Tweet,
+          Modal,
+          Equation
         }}
         recordMap={recordMap}
         rootPageId={site.rootNotionPageId}
         fullPage={!isLiteMode}
         darkMode={darkMode.value}
         previewImages={site.previewImages !== false}
-        showCollectionViewDropdown={false}
         showTableOfContents={showTableOfContents}
         minTableOfContentsItems={minTableOfContentsItems}
-        defaultPageIcon={config.defaultPageIcon}
-        defaultPageCover={config.defaultPageCover}
-        defaultPageCoverPosition={config.defaultPageCoverPosition}
         mapPageUrl={siteMapPageUrl}
         mapImageUrl={mapNotionImageUrl}
-        searchNotion={searchNotion}
         pageFooter={comments}
         pageAside={pageAside}
         footer={

@@ -1,11 +1,7 @@
-// const isDev = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV
-
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true'
-})
-
-module.exports = withBundleAnalyzer({
-  images: {
-    domains: ['pbs.twimg.com']
-  }
-})
+/** @type {import('next').NextConfig} */
+module.exports = {
+  output: 'export',
+  images: { unoptimized: true },
+  eslint: { ignoreDuringBuilds: true },
+  experimental: { cpus: 2 }
+}

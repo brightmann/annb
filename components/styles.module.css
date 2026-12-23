@@ -264,3 +264,12 @@
     animation: octocat-wave 560ms ease-in-out;
   }
 }
+.demoNotice {
+  padding: 0.65rem 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #182434;
+  background: #eaf2fc;
+}
+
+.demoNotice a { text-decoration: underline; }

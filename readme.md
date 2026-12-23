@@ -57,3 +57,15 @@ MIT ©
 This project based on [transitivebullsh.it](https://transitivebullsh.it).
 
 Feedback 部分使用的表情包版权来源于 [ISUX](https://isux.tencent.com/articles/HD_QQ_emoticon.html)
+
+## annb on Cloudflare Pages
+
+`annb-site` is the source branch for annb.pages.dev. `main` is not used for site deployments.
+
+Write articles in the Notion Posts database. Check **Published** only when the article is ready to appear on annb.pages.dev. Uncheck it to remove the article on the next successful deploy. The Notion source itself is shared separately: this checkbox does not change who can open the Notion page. Slug is optional and uses lowercase English letters, digits and single hyphens, e.g. `my-first-post`. A blank slug uses the title. A changed slug does not redirect old URLs.
+
+The Cloudflare Pages build installs the npm lockfile, runs `npm run build`, and serves `out`. Building snapshots public content, includes only checked posts, and fails without replacing the live site if it cannot validate the list or a checked post. Do not upload `.annb-build`, credentials or local files. Use `npm ci && npm run build` for a local verification.
+
+A scoped Notion integration sends post events to the Pages Function at `/_annb/webhook`. The function checks Notion's signature against an encrypted verification token and submits the existing production branch's encrypted Cloudflare deploy hook. There is no periodic rebuild. Cloudflare also builds when code changes are pushed to `annb-site`. Check the Cloudflare Pages deployment log if a change doesn't appear; build failures leave the preceding deployment live.
+
+For operator setup, use production-only Pages values `ANNB_NOTION_WORKSPACE_ID`, `ANNB_NOTION_INTEGRATION_ID`, and optionally `ANNB_NOTION_SUBSCRIPTION_ID`, plus Secrets `ANNB_NOTION_VERIFICATION` and `ANNB_DEPLOY_HOOK`. Bootstrap uses a temporary random `ANNB_SETUP_KEY` and an `ANNB_SETUP_KV` namespace; the one-time challenge token expires after 15 minutes. Remove the bootstrap key and binding after verification. Do not share setup or deploy-hook URLs. No Notion API token is needed by the build or the receiver.

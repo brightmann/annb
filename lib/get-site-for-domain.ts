@@ -8,7 +8,7 @@ export const getSiteForDomain = async (
     domain,
     name: config.name,
     rootNotionPageId: config.rootNotionPageId,
-    rootNotionSpaceId: config.rootNotionSpaceId,
+    rootNotionSpaceId: config.rootNotionSpaceId ?? null,
     description: config.description,
     fontFamily: config.fontFamily
   } as types.Site

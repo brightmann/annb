@@ -1,6 +1,6 @@
 import React from 'react'
-import { isDev, domain } from 'lib/config'
-// import { getSiteMaps } from 'lib/get-site-maps'
+import { domain } from 'lib/config'
+import { getSiteMaps } from 'lib/get-site-maps'
 import { resolveNotionPage } from 'lib/resolve-notion-page'
 import { NotionPage, ClientRedirect } from 'components'
 import redirects from '../redirects.config'
@@ -9,7 +9,7 @@ export const getStaticProps = async (context) => {
   const rawPageId = context.params.pageId as string
 
   // Handle client redirect
-  if (redirects[rawPageId]) {
+  if (Object.prototype.hasOwnProperty.call(redirects, rawPageId)) {
     return {
       props: {
         clientRedirect: true,
@@ -19,17 +19,9 @@ export const getStaticProps = async (context) => {
   }
 
   try {
-    if (rawPageId === 'sitemap.xml' || rawPageId === 'robots.txt') {
-      return {
-        redirect: {
-          destination: `/api/${rawPageId}`
-        }
-      }
-    }
-
     const props = await resolveNotionPage(domain, rawPageId)
 
-    return { props, revalidate: 5 }
+    return props.error ? { notFound: true } : { props }
   } catch (err) {
     console.error('page error: pages/[pageId]', domain, rawPageId, err)
 
@@ -40,31 +32,13 @@ export const getStaticProps = async (context) => {
 }
 
 export async function getStaticPaths() {
-  if (isDev) {
-    return {
-      paths: [],
-      fallback: true
-    }
-  }
-
-  // const siteMaps = await getSiteMaps()
-
-  const redirectPaths = Object.keys(redirects).map((path) => `/${path}`)
-
-  const ret = {
-    // paths: siteMaps.flatMap((siteMap) =>
-    //   Object.keys(siteMap.canonicalPageMap).map((pageId) => ({
-    //     params: {
-    //       pageId
-    //     }
-    //   }))
-    // ),
-    paths: [...redirectPaths], // Don't eager-load notion page paths to avoid race condition and slow build
-    fallback: true
-  }
-
-  console.log(ret.paths)
-  return ret
+  const [siteMap] = await getSiteMaps()
+  if (!siteMap) throw new Error('Could not read any public Notion pages')
+  const articlePaths = Object.entries(siteMap.canonicalPageMap)
+    .filter(([slug, id]) => slug && !slug.includes('/') && id !== siteMap.site.rootNotionPageId)
+    .map(([slug]) => slug)
+  const paths = Array.from(new Set([...articlePaths, ...Object.keys(redirects)]))
+  return { paths: paths.map((pageId) => ({ params: { pageId } })), fallback: false }
 }
 
 export default function NotionDomainDynamicPage(props) {

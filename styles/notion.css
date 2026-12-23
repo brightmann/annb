@@ -447,3 +447,19 @@ pre[class*=language-]:after, pre[class*=language-]:before {
   font-weight: bold;
   font-size: 25px;
 }
+
+/* Keep database tables inside the page, with local scrolling on narrow screens. */
+.notion-page-content-inner > .notion-collection .notion-table {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.notion-page-content-inner > .notion-collection .notion-table-view {
+  box-sizing: border-box;
+  min-width: 100%;
+  padding: 0 !important;
+}
+
+.notion-page-content-inner > .notion-collection .notion-table-body {
+  min-width: 100%;
+}
