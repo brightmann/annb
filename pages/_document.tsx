@@ -4,36 +4,38 @@ import { IconContext } from 'react-icons'
 
 export default class MyDocument extends Document {
   render() {
+    const basePath = process.env.NEXT_PUBLIC_ANNB_BASE_PATH || ''
     return (
       <IconContext.Provider value={{ style: { verticalAlign: 'middle' } }}>
         <Html lang='en'>
           <Head>
-            <link rel='shortcut icon' href='/favicon.png' />
+            {basePath && <meta name='robots' content='noindex, follow' />}
+            <link rel='shortcut icon' href={`${basePath}/favicon.png`} />
 
             <link
               rel='apple-touch-icon'
               sizes='180x180'
-              href='/apple-touch-icon.png'
+              href={`${basePath}/apple-touch-icon.png`}
             />
             <link
               rel='icon'
               type='image/png'
               sizes='32x32'
-              href='/favicon-32x32.png'
+              href={`${basePath}/favicon-32x32.png`}
             />
             <link
               rel='icon'
               type='image/png'
               sizes='16x16'
-              href='/favicon-16x16.png'
+              href={`${basePath}/favicon-16x16.png`}
             />
 
-            <link rel='manifest' href='/manifest.json' />
+            <link rel='manifest' href={`${basePath}/manifest.json`} />
           </Head>
 
           {/* Activate dark-mode by default */}
           <body className='dark-mode'>
-            <script src='/noflash.js' />
+            <script src={`${basePath}/noflash.js`} />
 
             <Main />
 
