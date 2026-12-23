@@ -78,7 +78,16 @@ export async function onRequest({ request, env }) {
   try { event = JSON.parse(new TextDecoder().decode(raw)) } catch { return reply(400) }
   if (!event || typeof event !== 'object') return reply(400)
   if (event.integration_id !== env.ANNB_NOTION_INTEGRATION_ID || event.workspace_id !== env.ANNB_NOTION_WORKSPACE_ID ||
-      (env.ANNB_NOTION_SUBSCRIPTION_ID && event.subscription_id !== env.ANNB_NOTION_SUBSCRIPTION_ID)) return reply(403)
+      (env.ANNB_NOTION_SUBSCRIPTION_ID && event.subscription_id !== env.ANNB_NOTION_SUBSCRIPTION_ID)) {
+    // Log only identifier fields from signed requests; never log the request or signature.
+    const uuid = value => typeof value === 'string' && /^[a-f0-9-]{32,36}$/i.test(value) ? value : null
+    console.warn('Notion webhook scope mismatch', JSON.stringify({
+      integration: uuid(event.integration_id), workspace: uuid(event.workspace_id), subscription: uuid(event.subscription_id),
+      integrationMatches: event.integration_id === env.ANNB_NOTION_INTEGRATION_ID,
+      workspaceMatches: event.workspace_id === env.ANNB_NOTION_WORKSPACE_ID
+    }))
+    return reply(403)
+  }
   if (!eventTypes.has(event.type)) return reply(204)
   // The dedicated read-only Notion connection is shared with Posts only.
   // Read current content when building; never deploy request body, titles or URLs.
