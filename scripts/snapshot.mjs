@@ -5,18 +5,19 @@ import config from '../site.config.js'
 import { cleanSnapshot } from './clean-snapshot.mjs'
 
 const rootId = parsePageId(config.rootNotionPageId)
-const api = new NotionAPI({ ofetchOptions: { timeout: 4000, retry: 0 } })
+const requestOptions = { timeout: 4000, retry: 0 }
+const api = new NotionAPI({ ofetchOptions: requestOptions })
 const getPage = (id, fetchCollections = true) => api.getPage(id, {
   fetchCollections,
   fetchMissingBlocks: false,
   signFileUrls: false,
   collectionReducerLimit: 200,
-  ofetchOptions: { timeout: 4000, retry: 0 }
+  ofetchOptions: requestOptions
 })
-async function getPageWithRetry(id) {
+async function withNotionRetry(request) {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await getPage(id)
+      return await request()
     } catch (error) {
       const status = error.statusCode ?? error.response?.status
       if (attempt >= 3 || (status && status !== 429 && status < 500)) throw error
@@ -24,7 +25,34 @@ async function getPageWithRetry(id) {
     }
   }
 }
-const root = await getPageWithRetry(rootId)
+// The initial Notion page response lists all child IDs but includes only its first chunk of blocks.
+// Load only children of the verified published post, in bounded batches.
+async function loadPostBlocks(record, post, draftIds) {
+  const seen = new Set([post.id])
+  let level = post.content || []
+  while (level.length) {
+    const ids = [...new Set(level)].filter(id => !seen.has(id) && !draftIds.has(id))
+    const missing = ids.filter(id => !getBlockValue(record.block[id]))
+    for (let start = 0; start < missing.length; start += 100) {
+      const batch = missing.slice(start, start + 100)
+      const { recordMap } = await withNotionRetry(() => api.getBlocks(batch, requestOptions))
+      for (const id of batch) {
+        if (!getBlockValue(recordMap?.block?.[id])) {
+          throw new Error('Notion did not return a published post block; leaving the live site unchanged')
+        }
+        record.block[id] = recordMap.block[id]
+      }
+    }
+    level = []
+    for (const id of ids) {
+      seen.add(id)
+      const block = getBlockValue(record.block[id])
+      if (block.type === 'page' || block.type === 'collection_view_page' || block.type === 'collection_view') continue
+      level.push(...(block.content || []))
+    }
+  }
+}
+const root = await withNotionRetry(() => getPage(rootId))
 if (!getBlockValue(root.block[rootId])) throw new Error('Public Notion home page not found')
 const rootSpace = getBlockValue(root.block[rootId]).space_id
 const rootBlock = getBlockValue(root.block[rootId])
@@ -67,11 +95,12 @@ const records = { [rootId]: {
   collection_query: { [postsBlock.collection_id]: queries }
 } }
 for (const id of selected) {
-  const record = await getPageWithRetry(id)
+  const record = await withNotionRetry(() => getPage(id))
   const post = getBlockValue(record.block[id])
   if (post?.space_id !== rootSpace || post.parent_id !== postsBlock.collection_id || !isPublished(post)) {
     throw new Error('A published row changed during the build; retry the snapshot before deploying')
   }
+  await loadPostBlocks(record, post, draftIds)
   records[id] = record
 }
 for (const record of Object.values(records)) {
