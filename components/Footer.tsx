@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { SiGithub, SiWechat, SiNotion } from 'react-icons/si'
+import { SiGithub, SiWechat } from 'react-icons/si'
 import { IoSunnyOutline, IoMoonSharp } from 'react-icons/io5'
 import { RiCopyrightFill } from 'react-icons/ri'
 import * as config from 'lib/config'
@@ -76,18 +76,6 @@ export const Footer: React.FC<{
             <span className={styles.tooltiptext}>
               公众号: {config.wechatPublicName}
             </span>
-          </a>
-        )}
-        {config.notionPublic && (
-          <a
-            className={styles.notionPublic}
-            href={`${config.notionPublic}`}
-            title='通过 Notion 打开'
-            target='_blank'
-            rel='noopener noreferrer'
-          >
-            <SiNotion />
-            <span className={styles.tooltiptext}>从 Notion 打开</span>
           </a>
         )}
       </div>
